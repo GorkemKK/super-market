@@ -49,6 +49,8 @@ super-market/
 
 ### Configuration
 
+By default, the application uses an embedded file-based H2 database (`./data/supermarket_db`). To run with MySQL instead, activate the `mysql` Spring profile (`src/main/resources/application-mysql.properties`), which configures `com.mysql.cj.jdbc.Driver` and connects to `jdbc:mysql://localhost:3306/supermarket_db` (overridable via `DB_URL`) using `DB_USERNAME` and `DB_PASSWORD`.
+
 Sensitive values are read from environment variables rather than stored in `application.properties`. See [.env.example](.env.example) for all available options.
 
 Required before starting the application:
@@ -124,6 +126,11 @@ mvn test
 | `POST` | `/api/cart/update` | Authenticated | Update item quantity (`<= 0` removes item) |
 | `DELETE` | `/api/cart/remove/{productId}` | Authenticated | Remove a product from the cart |
 | `GET` | `/api/users/profile` | Authenticated | Get current user's profile |
+
+## Known Limitations
+
+- `spring.jpa.hibernate.ddl-auto=update` is used for local convenience; in production environments it should be replaced with versioned schema migrations (such as Flyway or Liquibase).
+- JWT authentication is purely stateless without server-side token revocation or a blacklist; issued tokens remain valid until their configured expiration (`jwt.expiration-ms`).
 
 ## License
 
