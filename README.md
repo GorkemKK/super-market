@@ -1,0 +1,117 @@
+# Super Market
+
+Full-stack e-commerce web application built with **Spring Boot**, **Spring Security (JWT)**, **Spring Data JPA**, and a **Vanilla HTML/CSS/JavaScript** frontend.
+
+## Features
+
+- **Authentication & Authorization**: Stateless JWT authentication (`BCrypt` password hashing, role-based access control with `USER` and `ADMIN` roles).
+- **Product Catalog**: Public product listing, featured product carousel, and admin-only product creation, editing, and deletion.
+- **Shopping Cart**: Per-user persistent shopping cart with add, quantity update, and item removal operations.
+- **User Profile**: Authenticated profile endpoint returning user details without exposing sensitive fields.
+
+## Tech Stack
+
+- **Backend**: Java 17+, Spring Boot 3.2.5, Spring Web, Spring Security, Spring Data JPA, JJWT (`0.11.5`), H2 Database
+- **Frontend**: HTML5, CSS3, Vanilla JavaScript, Swiper.js, Font Awesome
+- **Build & Test**: Maven, JUnit 5, Spring MockMvc
+
+## Project Structure
+
+```text
+super-market/
+├── src/
+│   ├── main/
+│   │   ├── java/com/projem/super_market/
+│   │   │   ├── config/        # Security, JWT filter, startup admin seeding
+│   │   │   ├── controller/    # REST controllers & global exception handler
+│   │   │   ├── dto/           # Request/response DTOs
+│   │   │   ├── model/         # JPA entities (User, Product, Cart, CartItem)
+│   │   │   ├── repository/    # Spring Data JPA repositories
+│   │   │   └── service/       # Business logic & JWT token service
+│   │   └── resources/
+│   │       ├── static/        # Frontend pages, styles, and client scripts
+│   │       └── application.properties
+│   └── test/
+│       ├── java/com/projem/super_market/
+│       └── resources/application.properties
+├── .env.example
+├── pom.xml
+└── README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Java 17 or higher
+- Maven 3.9+
+
+### Configuration
+
+Sensitive values are read from environment variables rather than stored in `application.properties`. See [.env.example](.env.example) for all available options.
+
+Required before starting the application:
+
+- `JWT_SECRET`: Base64-encoded 256-bit (at least 32-byte) secret key for HMAC-SHA256 signing.
+
+Optional:
+
+- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: Override the default local H2 file datasource (`./data/supermarket_db`).
+- `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`: Seed an initial `ADMIN` user on startup if one does not exist.
+- `H2_CONSOLE_ENABLED`: Set to `true` in local development to enable `/h2-console` (disabled by default).
+
+### Run Locally (PowerShell)
+
+```powershell
+$bytes = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+
+# Optional: seed an admin account on first startup
+$env:APP_ADMIN_EMAIL = "admin@supermarket.local"
+$env:APP_ADMIN_PASSWORD = "ChangeMe123!"
+
+mvn spring-boot:run
+```
+
+### Run Locally (Bash / macOS / Linux)
+
+```bash
+export JWT_SECRET=$(openssl rand -base64 32)
+
+# Optional: seed an admin account on first startup
+export APP_ADMIN_EMAIL="admin@supermarket.local"
+export APP_ADMIN_PASSWORD="ChangeMe123!"
+
+mvn spring-boot:run
+```
+
+Once running, open `http://localhost:8080`.
+
+### Run Tests
+
+Tests use an isolated in-memory H2 database configured in `src/test/resources/application.properties`.
+
+```bash
+mvn test
+```
+
+## API Endpoints
+
+| Method | Endpoint | Access | Description |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/register` | Public | Register a new `USER` account |
+| `POST` | `/api/auth/login` | Public | Authenticate and receive a JWT |
+| `GET` | `/api/products` | Public | List all products |
+| `POST` | `/api/products` | `ADMIN` | Create a new product |
+| `PUT` | `/api/products/{id}` | `ADMIN` | Update an existing product |
+| `DELETE` | `/api/products/{id}` | `ADMIN` | Delete a product |
+| `GET` | `/api/cart` | Authenticated | List current user's cart items |
+| `POST` | `/api/cart/add` | Authenticated | Add a product to the cart |
+| `POST` | `/api/cart/update` | Authenticated | Update item quantity (`<= 0` removes item) |
+| `DELETE` | `/api/cart/remove/{productId}` | Authenticated | Remove a product from the cart |
+| `GET` | `/api/users/profile` | Authenticated | Get current user's profile |
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
