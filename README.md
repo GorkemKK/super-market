@@ -11,7 +11,7 @@ Full-stack e-commerce web application built with **Spring Boot**, **Spring Secur
 
 ## Tech Stack
 
-- **Backend**: Java 17+, Spring Boot 3.2.5, Spring Web, Spring Security, Spring Data JPA, JJWT (`0.11.5`), H2 Database
+- **Backend**: Java 17+, Spring Boot 3.2.5, Spring Web, Spring Security, Spring Data JPA, JJWT (`0.11.5`), MySQL (`mysql-connector-j`), H2 Database
 - **Frontend**: HTML5, CSS3, Vanilla JavaScript, Swiper.js, Font Awesome
 - **Build & Test**: Maven, JUnit 5, Spring MockMvc
 
@@ -30,7 +30,8 @@ super-market/
 │   │   │   └── service/       # Business logic & JWT token service
 │   │   └── resources/
 │   │       ├── static/        # Frontend pages, styles, and client scripts
-│   │       └── application.properties
+│   │       ├── application.properties
+│   │       └── application-mysql.properties
 │   └── test/
 │       ├── java/com/projem/super_market/
 │       └── resources/application.properties
@@ -56,9 +57,21 @@ Required before starting the application:
 
 Optional:
 
-- `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`: Override the default local H2 file datasource (`./data/supermarket_db`).
+- `DB_URL`, `DB_DRIVER`, `DB_USERNAME`, `DB_PASSWORD`: Override the default local H2 datasource (`./data/supermarket_db`) to connect to MySQL or another JDBC database.
+- `SPRING_PROFILES_ACTIVE=mysql`: Activate the MySQL profile ([application-mysql.properties](src/main/resources/application-mysql.properties)), which defaults to `jdbc:mysql://localhost:3306/supermarket_db` and reads credentials from `DB_USERNAME` and `DB_PASSWORD`.
 - `APP_ADMIN_EMAIL`, `APP_ADMIN_PASSWORD`: Seed an initial `ADMIN` user on startup if one does not exist.
 - `H2_CONSOLE_ENABLED`: Set to `true` in local development to enable `/h2-console` (disabled by default).
+
+### Run with MySQL (PowerShell)
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = "mysql"
+$env:DB_USERNAME = "root"
+$env:DB_PASSWORD = "your-mysql-password"
+$env:JWT_SECRET = "<base64-256-bit-secret>"
+
+mvn spring-boot:run
+```
 
 ### Run Locally (PowerShell)
 
