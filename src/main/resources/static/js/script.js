@@ -1,4 +1,362 @@
 const API_BASE_URL = '/api';
+const IS_STATIC_DEMO =
+    window.location.hostname.endsWith('github.io') ||
+    window.location.protocol === 'file:' ||
+    new URLSearchParams(window.location.search).get('demo') === '1';
+
+const DEMO_STORAGE_KEYS = {
+    products: 'supermarket_demo_products',
+    users: 'supermarket_demo_users',
+    carts: 'supermarket_demo_carts',
+};
+
+const DEMO_SEED_PRODUCTS = [
+    { id: 1, name: 'Organik Süt 1L', price: 42.50, description: 'Günlük taze organik tam yağlı süt.' },
+    { id: 2, name: 'Tam Buğday Ekmeği', price: 24.00, description: 'Taş fırında pişirilmiş ekşi mayalı ekmek.' },
+    { id: 3, name: "Gezen Tavuk Yumurtası (15'li)", price: 115.00, description: 'Doğal yemle beslenen tavuklardan taze yumurta.' },
+    { id: 4, name: 'Natürel Sızma Zeytinyağı 1L', price: 349.90, description: 'Soğuk sıkım, düşük asitli Ege zeytinyağı.' },
+    { id: 5, name: 'Taze Kaşar Peyniri 500g', price: 189.50, description: 'Doğal inek sütünden üretilmiş klasik kaşar peyniri.' },
+    { id: 6, name: 'Amasya Elması 1kg', price: 54.90, description: 'Mevsiminde toplanmış sulu ve çıtır Amasya elması.' },
+    { id: 7, name: 'Türk Kahvesi 250g', price: 129.00, description: 'Orta kavrulmuş, ince çekilmiş taze Türk kahvesi.' },
+    { id: 8, name: 'Doğal Çiçek Balı 450g', price: 219.00, description: 'Yüksek yayla çiçeklerinden katkısız süzme bal.' },
+];
+
+const DEMO_SEED_USERS = [
+    { username: 'Admin', email: 'admin@supermarket.demo', password: 'admin123', role: 'ADMIN' },
+    { username: 'Demo Kullanıcı', email: 'demo@supermarket.demo', password: 'demo123', role: 'USER' },
+];
+
+function readJsonStorage(key, fallback) {
+    try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+    } catch (e) {
+        return fallback;
+    }
+}
+
+function writeJsonStorage(key, value) {
+    localStorage.setItem(key, JSON.stringify(value));
+}
+
+function toBase64Url(value) {
+    const bytes = new TextEncoder().encode(JSON.stringify(value));
+    let binary = '';
+    bytes.forEach((b) => {
+        binary += String.fromCharCode(b);
+    });
+    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function createDemoJwt(user) {
+    const header = toBase64Url({ alg: 'HS256', typ: 'JWT' });
+    const payload = toBase64Url({ sub: user.email, scope: user.role });
+    return `${header}.${payload}.demo-sig`;
+}
+
+const demoStore = {
+    getProducts() {
+        const products = readJsonStorage(DEMO_STORAGE_KEYS.products, null);
+        if (!Array.isArray(products) || products.length === 0) {
+            const seeded = DEMO_SEED_PRODUCTS.map((p) => ({ ...p }));
+            writeJsonStorage(DEMO_STORAGE_KEYS.products, seeded);
+            return seeded;
+        }
+        return products;
+    },
+    saveProducts(products) {
+        writeJsonStorage(DEMO_STORAGE_KEYS.products, products);
+    },
+    getUsers() {
+        const users = readJsonStorage(DEMO_STORAGE_KEYS.users, null);
+        if (!Array.isArray(users) || users.length === 0) {
+            const seeded = DEMO_SEED_USERS.map((u) => ({ ...u }));
+            writeJsonStorage(DEMO_STORAGE_KEYS.users, seeded);
+            return seeded;
+        }
+        return users;
+    },
+    saveUsers(users) {
+        writeJsonStorage(DEMO_STORAGE_KEYS.users, users);
+    },
+    getCarts() {
+        const carts = readJsonStorage(DEMO_STORAGE_KEYS.carts, {});
+        return carts && typeof carts === 'object' ? carts : {};
+    },
+    saveCarts(carts) {
+        writeJsonStorage(DEMO_STORAGE_KEYS.carts, carts);
+    },
+    reset() {
+        localStorage.removeItem(DEMO_STORAGE_KEYS.products);
+        localStorage.removeItem(DEMO_STORAGE_KEYS.users);
+        localStorage.removeItem(DEMO_STORAGE_KEYS.carts);
+        localStorage.removeItem('token');
+    },
+};
+
+function getDemoUserFromToken() {
+    const token = localStorage.getItem('token');
+    if (!token) return null;
+    const payload = parseJwt(token);
+    if (!payload || !payload.sub) return null;
+    const email = String(payload.sub).toLowerCase();
+    return demoStore.getUsers().find((u) => u.email.toLowerCase() === email) || null;
+}
+
+function demoJsonResponse(data, status = 200) {
+    return new Response(JSON.stringify(data), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+    });
+}
+
+function demoTextResponse(text, status = 200) {
+    return new Response(text, {
+        status,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+}
+
+async function mockApiFetch(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
+    const body = options.body ? JSON.parse(options.body) : null;
+
+    if (url === '/products' && method === 'GET') {
+        return demoJsonResponse(demoStore.getProducts(), 200);
+    }
+
+    if (url === '/products' && method === 'POST') {
+        const user = getDemoUserFromToken();
+        if (!user || user.role !== 'ADMIN') {
+            return demoTextResponse('Bu işlem için admin yetkisi gerekli.', 403);
+        }
+        const products = demoStore.getProducts();
+        const nextId = products.length ? Math.max(...products.map((p) => Number(p.id))) + 1 : 1;
+        const newProduct = {
+            id: nextId,
+            name: body?.name || '',
+            price: Number(body?.price || 0),
+            description: body?.description || '',
+        };
+        products.push(newProduct);
+        demoStore.saveProducts(products);
+        return demoJsonResponse(newProduct, 201);
+    }
+
+    const productMatch = url.match(/^\/products\/(\d+)$/);
+    if (productMatch) {
+        const productId = Number(productMatch[1]);
+        const user = getDemoUserFromToken();
+        if (!user || user.role !== 'ADMIN') {
+            return demoTextResponse('Bu işlem için admin yetkisi gerekli.', 403);
+        }
+        const products = demoStore.getProducts();
+
+        if (method === 'PUT') {
+            const index = products.findIndex((p) => Number(p.id) === productId);
+            if (index === -1) {
+                return demoTextResponse('Ürün bulunamadı.', 404);
+            }
+            products[index] = {
+                ...products[index],
+                name: body?.name ?? products[index].name,
+                price: body?.price !== undefined ? Number(body.price) : products[index].price,
+                description: body?.description ?? products[index].description,
+            };
+            demoStore.saveProducts(products);
+            return demoJsonResponse(products[index], 200);
+        }
+
+        if (method === 'DELETE') {
+            const filtered = products.filter((p) => Number(p.id) !== productId);
+            if (filtered.length === products.length) {
+                return demoTextResponse('Ürün bulunamadı.', 404);
+            }
+            demoStore.saveProducts(filtered);
+            const carts = demoStore.getCarts();
+            Object.keys(carts).forEach((emailKey) => {
+                if (Array.isArray(carts[emailKey])) {
+                    carts[emailKey] = carts[emailKey].filter((item) => Number(item.productId) !== productId);
+                }
+            });
+            demoStore.saveCarts(carts);
+            return demoTextResponse('Ürün silindi.', 200);
+        }
+    }
+
+    if (url === '/auth/login' && method === 'POST') {
+        const email = String(body?.email || '').trim().toLowerCase();
+        const password = String(body?.password || '');
+        const user = demoStore.getUsers().find(
+            (u) => u.email.toLowerCase() === email && u.password === password
+        );
+        if (!user) {
+            return demoTextResponse('E-posta veya şifre hatalı.', 401);
+        }
+        return demoJsonResponse({ accessToken: createDemoJwt(user) }, 200);
+    }
+
+    if (url === '/auth/register' && method === 'POST') {
+        const username = String(body?.username || '').trim();
+        const email = String(body?.email || '').trim().toLowerCase();
+        const password = String(body?.password || '');
+        if (!username || !email || !password) {
+            return demoTextResponse('Tüm alanlar zorunludur.', 400);
+        }
+        const users = demoStore.getUsers();
+        if (users.some((u) => u.email.toLowerCase() === email)) {
+            return demoTextResponse('Bu e-posta zaten kayıtlı.', 400);
+        }
+        users.push({ username, email, password, role: 'USER' });
+        demoStore.saveUsers(users);
+        return demoTextResponse('Kayıt başarılı.', 201);
+    }
+
+    if (url === '/users/profile' && method === 'GET') {
+        const user = getDemoUserFromToken();
+        if (!user) {
+            return demoTextResponse('Yetkisiz erişim.', 401);
+        }
+        return demoJsonResponse({
+            username: user.username,
+            email: user.email,
+            role: user.role,
+        }, 200);
+    }
+
+    if (url === '/cart' && method === 'GET') {
+        const user = getDemoUserFromToken();
+        if (!user) {
+            return demoTextResponse('Yetkisiz erişim.', 401);
+        }
+        const carts = demoStore.getCarts();
+        const entries = Array.isArray(carts[user.email.toLowerCase()])
+            ? carts[user.email.toLowerCase()]
+            : [];
+        const products = demoStore.getProducts();
+        const items = entries
+            .map((entry) => {
+                const product = products.find((p) => Number(p.id) === Number(entry.productId));
+                if (!product) return null;
+                return { product, quantity: Number(entry.quantity) };
+            })
+            .filter(Boolean);
+        return demoJsonResponse(items, 200);
+    }
+
+    if (url === '/cart/add' && method === 'POST') {
+        const user = getDemoUserFromToken();
+        if (!user) {
+            return demoTextResponse('Yetkisiz erişim.', 401);
+        }
+        const productId = Number(body?.productId);
+        const addQty = Number(body?.quantity) || 1;
+        const productExists = demoStore.getProducts().some((p) => Number(p.id) === productId);
+        if (!productExists) {
+            return demoTextResponse('Ürün bulunamadı.', 404);
+        }
+        const carts = demoStore.getCarts();
+        const emailKey = user.email.toLowerCase();
+        const items = Array.isArray(carts[emailKey]) ? carts[emailKey] : [];
+        const existing = items.find((item) => Number(item.productId) === productId);
+        if (existing) {
+            existing.quantity = Number(existing.quantity) + addQty;
+        } else {
+            items.push({ productId, quantity: addQty });
+        }
+        carts[emailKey] = items;
+        demoStore.saveCarts(carts);
+        return demoTextResponse('Ürün sepete eklendi.', 200);
+    }
+
+    if (url === '/cart/update' && method === 'POST') {
+        const user = getDemoUserFromToken();
+        if (!user) {
+            return demoTextResponse('Yetkisiz erişim.', 401);
+        }
+        const productId = Number(body?.productId);
+        const quantity = Number(body?.quantity);
+        const carts = demoStore.getCarts();
+        const emailKey = user.email.toLowerCase();
+        let items = Array.isArray(carts[emailKey]) ? carts[emailKey] : [];
+        if (quantity <= 0) {
+            items = items.filter((item) => Number(item.productId) !== productId);
+        } else {
+            const existing = items.find((item) => Number(item.productId) === productId);
+            if (existing) {
+                existing.quantity = quantity;
+            } else if (demoStore.getProducts().some((p) => Number(p.id) === productId)) {
+                items.push({ productId, quantity });
+            }
+        }
+        carts[emailKey] = items;
+        demoStore.saveCarts(carts);
+        return demoTextResponse('Sepet güncellendi.', 200);
+    }
+
+    const cartRemoveMatch = url.match(/^\/cart\/remove\/(\d+)$/);
+    if (cartRemoveMatch && method === 'DELETE') {
+        const user = getDemoUserFromToken();
+        if (!user) {
+            return demoTextResponse('Yetkisiz erişim.', 401);
+        }
+        const productId = Number(cartRemoveMatch[1]);
+        const carts = demoStore.getCarts();
+        const emailKey = user.email.toLowerCase();
+        const items = Array.isArray(carts[emailKey]) ? carts[emailKey] : [];
+        carts[emailKey] = items.filter((item) => Number(item.productId) !== productId);
+        demoStore.saveCarts(carts);
+        return demoTextResponse('Ürün sepetten çıkarıldı.', 200);
+    }
+
+    return demoTextResponse('Endpoint bulunamadı.', 404);
+}
+
+function renderDemoBanner() {
+    if (document.querySelector('.demo-banner')) return;
+    const banner = document.createElement('div');
+    banner.className = 'demo-banner';
+    banner.innerHTML = `
+        <span><i class="fa-solid fa-circle-info"></i> Canlı Demo Modu (GitHub Pages) — Veriler tarayıcınızda saklanır.</span>
+        <button type="button" class="demo-reset-btn">Demoyu Sıfırla</button>
+    `;
+    banner.querySelector('.demo-reset-btn').addEventListener('click', () => {
+        if (!confirm('Tüm demo verileri ve oturum sıfırlansın mı?')) return;
+        demoStore.reset();
+        window.location.reload();
+    });
+    document.body.prepend(banner);
+}
+
+function renderDemoLoginHints() {
+    const form = document.getElementById('loginForm');
+    if (!form) return;
+    const container = form.closest('.form-container');
+    if (!container || container.querySelector('.demo-credentials')) return;
+
+    const box = document.createElement('div');
+    box.className = 'demo-credentials';
+    box.innerHTML = `
+        <p><strong>Demo Hesapları</strong></p>
+        <p>Kullanıcı: <code>demo@supermarket.demo</code> / <code>demo123</code></p>
+        <p>Admin: <code>admin@supermarket.demo</code> / <code>admin123</code></p>
+        <div class="demo-fill-buttons">
+            <button type="button" class="demo-fill-btn" data-role="user">Kullanıcı Bilgilerini Doldur</button>
+            <button type="button" class="demo-fill-btn" data-role="admin">Admin Bilgilerini Doldur</button>
+        </div>
+    `;
+    box.querySelector('[data-role="user"]').addEventListener('click', () => {
+        document.getElementById('email').value = 'demo@supermarket.demo';
+        document.getElementById('password').value = 'demo123';
+    });
+    box.querySelector('[data-role="admin"]').addEventListener('click', () => {
+        document.getElementById('email').value = 'admin@supermarket.demo';
+        document.getElementById('password').value = 'admin123';
+    });
+    container.appendChild(box);
+}
 
 function escapeHtml(value) {
     if (value === null || value === undefined) return '';
@@ -11,6 +369,10 @@ function escapeHtml(value) {
 }
 
 async function fetchWithAuth(url, options = {}) {
+    if (IS_STATIC_DEMO) {
+        return mockApiFetch(url, options);
+    }
+
     const token = localStorage.getItem('token');
 
     const headers = {
@@ -460,9 +822,8 @@ if (loginForm) {
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         try {
-            const response = await fetch(`${API_BASE_URL}/auth/login`, {
+            const response = await fetchWithAuth('/auth/login', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email, password }),
             });
             if (response.ok) {
@@ -493,9 +854,8 @@ if (registrationForm) {
             return;
         }
         try {
-            const response = await fetch(`${API_BASE_URL}/auth/register`, {
+            const response = await fetchWithAuth('/auth/register', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ username, email, password }),
             });
             if (response.ok) {
@@ -513,6 +873,11 @@ if (registrationForm) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    if (IS_STATIC_DEMO) {
+        renderDemoBanner();
+        renderDemoLoginHints();
+    }
+
     updateNavMenu();
 
     if (document.getElementById('product-list-container')) {

@@ -610,3 +610,84 @@ footer {
 .swiper-pagination-bullet-active {
     background: var(--primary-color);
 }
+
+/* Canlı Demo Modu */
+.demo-banner {
+    background: var(--primary-light);
+    color: var(--primary-dark);
+    border-bottom: 1px solid var(--primary-color);
+    padding: 0.55rem 1rem;
+    font-size: 0.875rem;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    text-align: center;
+}
+
+.demo-reset-btn {
+    background: var(--primary-color);
+    color: var(--white-color);
+    border: none;
+    border-radius: var(--border-radius-md);
+    padding: 0.3rem 0.75rem;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.demo-reset-btn:hover {
+    background: var(--primary-dark);
+}
+
+.demo-credentials {
+    margin-top: 1.5rem;
+    padding: 1rem;
+    background: var(--primary-light);
+    border: 1px solid var(--primary-color);
+    border-radius: var(--border-radius-md);
+    font-size: 0.875rem;
+    color: var(--text-color);
+}
+
+.demo-credentials p {
+    margin-bottom: 0.4rem;
+}
+
+.demo-credentials code {
+    background: var(--white-color);
+    color: var(--primary-dark);
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    font-size: 0.82rem;
+}
+
+.demo-fill-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.demo-fill-btn {
+    flex: 1;
+    min-width: 140px;
+    background: var(--white-color);
+    color: var(--primary-dark);
+    border: 1px solid var(--primary-color);
+    border-radius: var(--border-radius-md);
+    padding: 0.45rem 0.75rem;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.demo-fill-btn:hover {
+    background: var(--primary-color);
+    color: var(--white-color);
+}
