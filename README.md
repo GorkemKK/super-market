@@ -1,5 +1,16 @@
 # Super Market
 
+<p align="center">
+  <img alt="Java 17" src="https://img.shields.io/badge/Java-17-ED8B00?logo=openjdk&logoColor=white">
+  <img alt="Spring Boot 3.2" src="https://img.shields.io/badge/Spring%20Boot-3.2-6DB33F?logo=springboot&logoColor=white">
+  <img alt="Spring Security JWT" src="https://img.shields.io/badge/Security-JWT-111111?logo=springsecurity&logoColor=6DB33F">
+  <img alt="Spring Data JPA" src="https://img.shields.io/badge/Data-JPA-6DB33F">
+  <img alt="H2 / MySQL" src="https://img.shields.io/badge/DB-H2%20%2F%20MySQL-4479A1?logo=mysql&logoColor=white">
+  <br>
+  <a href="https://gorkemkk.github.io/super-market/"><img alt="Live Demo" src="https://img.shields.io/badge/Live-Demo-2EA44F"></a>
+  <a href="LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-brightgreen"></a>
+</p>
+
 Super Market is a full-stack e-commerce web application built with Spring Boot, Spring Security, Spring Data JPA, and a vanilla HTML, CSS, and JavaScript frontend.
 
 ### Live demo
